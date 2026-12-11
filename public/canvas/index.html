@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canvas · Laravel Cloud</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23F53003'/><path d='M9 22 L16 8 L23 22' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+    <link rel="stylesheet" href="/canvas/app.css" />
+  </head>
+  <body data-adapter="loading">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">Laravel Cloud Canvas</div>
+          <div class="brand-sub">One canvas, three Laravel backends, one realtime room</div>
+        </div>
+      </div>
+
+      <div class="served-by" id="served-by" aria-live="polite">
+        <span class="served-label">You're on</span>
+        <span class="served-name" id="served-name">Connecting…</span>
+        <span class="served-meta" id="served-meta"></span>
+      </div>
+
+      <nav class="switcher" id="switcher" aria-label="Switch backend"></nav>
+    </header>
+
+    <main class="layout">
+      <aside class="toolbar" aria-label="Drawing tools">
+        <section>
+          <h2>Brush</h2>
+          <div class="brushes" id="brushes">
+            <button type="button" data-brush="round" class="active">Round</button>
+            <button type="button" data-brush="marker">Marker</button>
+            <button type="button" data-brush="spray">Spray</button>
+            <button type="button" data-brush="pixel">Pixel</button>
+          </div>
+        </section>
+        <section>
+          <h2>Color</h2>
+          <div class="swatches" id="swatches"></div>
+        </section>
+        <section>
+          <h2>Width <output id="width-value">8</output></h2>
+          <input type="range" id="width" min="2" max="40" value="8" />
+        </section>
+        <section class="hint">
+          Strokes fade after 60 seconds. Everything you draw appears for everyone, whichever backend they're on.
+        </section>
+      </aside>
+
+      <section class="stage">
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="canvas" width="1600" height="1000"></canvas>
+          <div class="cursors" id="cursors"></div>
+          <div class="watermark" id="watermark" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <aside class="presence" aria-label="Who is drawing">
+        <h2>Drawing now</h2>
+        <ul id="presence"></ul>
+        <div class="connection" id="connection"><span class="dot"></span><span>Connecting</span></div>
+        <h2>Last request</h2>
+        <dl class="telemetry" id="telemetry"></dl>
+      </aside>
+    </main>
+
+    <script src="/canvas/pusher.min.js"></script>
+    <script src="/canvas/app.js"></script>
+  </body>
+</html>
