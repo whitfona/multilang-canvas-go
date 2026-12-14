@@ -17,7 +17,7 @@ All three backends implement the same contract:
 | --- | --- | --- |
 | GET | `/` | The canvas page (`public/canvas/`) |
 | GET | `/api/meta` | Backend identity, links to sibling backends, public Reverb settings |
-| GET | `/api/strokes` | Strokes from the last 60 seconds |
+| GET | `/api/strokes` | Strokes from the last 10 seconds |
 | POST | `/api/strokes` | Save a stroke and broadcast `stroke.created` on the `canvas` channel |
 | POST | `/api/cursors` | Broadcast `cursor.moved` on the `canvas` channel |
 

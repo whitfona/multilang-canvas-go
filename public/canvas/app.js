@@ -5,7 +5,8 @@
     go: { label: "Laravel Go", color: "#00add8" },
   };
   const COLORS = ["#11181c", "#f53003", "#ff8a00", "#ffd60a", "#30a46c", "#00add8", "#3e63dd", "#8e4ec6", "#e93d82", "#ffffff"];
-  const STROKE_TTL_MS = 60000;
+  const STROKE_TTL_MS = 10000;
+  const STROKE_FADE_MS = 4000;
   const CURSOR_TTL_MS = 8000;
   const W = 1600;
   const H = 1000;
@@ -143,7 +144,7 @@
         strokes.delete(id);
         continue;
       }
-      drawStroke(s, Math.min(1, (STROKE_TTL_MS - age) / 10000));
+      drawStroke(s, Math.min(1, (STROKE_TTL_MS - age) / STROKE_FADE_MS));
     }
     if (state.drawing) drawStroke(state.drawing);
     requestAnimationFrame(render);

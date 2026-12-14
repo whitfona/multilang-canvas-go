@@ -20,7 +20,7 @@ import (
 
 const (
 	strokesKey  = "canvas:strokes"
-	strokeTTLMs = 60000
+	strokeTTLMs = 10000
 	channel     = "canvas"
 )
 
