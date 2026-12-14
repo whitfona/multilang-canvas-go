@@ -51,6 +51,10 @@ func Page(*web.Request) *web.Response {
 	return web.File("public/canvas/index.html")
 }
 
+func HowItWorks(*web.Request) *web.Response {
+	return web.File("public/canvas/how-it-works.html")
+}
+
 func Meta(r *web.Request) *web.Response {
 	hostname, _ := os.Hostname()
 

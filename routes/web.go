@@ -13,6 +13,7 @@ import (
 // The canvas page is static, so it needs no session.
 func Bare(route *routing.Router, cfg *config.Config) {
 	route.Get("/", canvas.Page)
+	route.Get("/how-it-works", canvas.HowItWorks)
 }
 
 func Web(route *routing.Router, cfg *config.Config) {

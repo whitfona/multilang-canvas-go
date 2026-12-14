@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>How it works · Canvas · Laravel Cloud</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23F53003'/><path d='M9 22 L16 8 L23 22' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+    <link rel="stylesheet" href="/canvas/app.css" />
+    <link rel="stylesheet" href="/canvas/how-it-works.css" />
+  </head>
+  <body data-adapter="loading" class="doc">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">Laravel Cloud Canvas</div>
+          <div class="brand-sub">How it works</div>
+        </div>
+      </a>
+      <div class="served-by" aria-live="polite">
+        <span class="served-label">You're on</span>
+        <span class="served-name" id="served-name">Connecting…</span>
+      </div>
+      <nav class="switcher" id="switcher" aria-label="Switch backend"></nav>
+      <a class="back" href="/">← Back to the canvas</a>
+    </header>
+
+    <main class="doc-body">
+      <section class="hero">
+        <h1>One app, three Laravels</h1>
+        <p class="lede">
+          The canvas runs three times: once on <strong>Laravel (PHP)</strong>, once on <strong>Laravel for Go</strong>, and once on
+          <strong>Laravel for Rust</strong>. Each is its own repo and its own Laravel Cloud application. They serve the same page,
+          answer the same four API routes, and share one Valkey cache and one Reverb app. That's why a stroke drawn on one shows up on all three.
+        </p>
+
+        <div class="flow" aria-label="How a stroke travels">
+          <div class="flow-step">
+            <div class="flow-title">Your browser</div>
+            <div class="flow-text">Sends the stroke with <code>POST /api/strokes</code></div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step backends">
+            <div class="flow-title">Any of the three apps</div>
+            <div class="chips"><span class="chip php">PHP</span><span class="chip rust">Rust</span><span class="chip go">Go</span></div>
+            <div class="flow-text">Checks the stroke, then…</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-split">
+            <div class="flow-step">
+              <div class="flow-title">Valkey cache</div>
+              <div class="flow-text">Saves it in <code>canvas:strokes</code> for 10 seconds</div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-title">Reverb</div>
+              <div class="flow-text">Broadcasts <code>stroke.created</code> on the <code>canvas</code> channel</div>
+            </div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-title">Every open tab</div>
+            <div class="flow-text">Draws it, whichever app served the tab</div>
+          </div>
+        </div>
+
+        <nav class="toc">
+          <a href="#code">Part 1: The code, side by side</a>
+          <a href="#deploy">Part 2: How each one deploys on Cloud</a>
+        </nav>
+      </section>
+
+      <section id="code">
+        <div class="part-head">
+          <div>
+            <div class="eyebrow">Part 1</div>
+            <h2>The code, side by side</h2>
+            <p>
+              The Laravel PHP version is always on the left. Pick Go or Rust for the right-hand column. If you know Laravel, most of
+              the names will look familiar: routes, middleware, <code>Redis</code>, <code>Broadcast</code>, and <code>report()</code>
+              all have direct counterparts.
+            </p>
+          </div>
+          <div class="lang-toggle" role="tablist" aria-label="Compare with">
+            <span>Compare with</span>
+            <button type="button" data-lang="go" role="tab">Laravel Go</button>
+            <button type="button" data-lang="rust" role="tab">Laravel Rust</button>
+          </div>
+        </div>
+
+        <article class="compare">
+  <h3>1. Routes</h3>
+  <p>All three register the same four routes in an API routes file. Each framework puts <code>/api</code> in front of every route in that file, just like Laravel does.</p>
+  <div class="pair">
+    <figure class="code" data-lang="php"><figcaption><span class="chip php">Laravel PHP</span><span class="file">routes/api.php</span></figcaption><pre><code>Route::get(&#x27;/meta&#x27;, [CanvasController::class, &#x27;meta&#x27;]);
+Route::get(&#x27;/strokes&#x27;, [CanvasController::class, &#x27;index&#x27;]);
+Route::post(&#x27;/strokes&#x27;, [CanvasController::class, &#x27;store&#x27;]);
+Route::post(&#x27;/cursors&#x27;, [CanvasController::class, &#x27;cursor&#x27;]);</code></pre></figure>
+    <figure class="code alt" data-lang="go"><figcaption><span class="chip go">Laravel Go</span><span class="file">routes/api.go</span></figcaption><pre><code>func API(route *routing.Router, cfg *config.Config) {
+	route.Get(&quot;/meta&quot;, canvas.Meta)
+	route.Get(&quot;/strokes&quot;, canvas.Index)
+	route.Post(&quot;/strokes&quot;, canvas.Store)
+	route.Post(&quot;/cursors&quot;, canvas.StoreCursor)
+}</code></pre></figure>
+    <figure class="code alt" data-lang="rust"><figcaption><span class="chip rust">Laravel Rust</span><span class="file">src/routes/api.rs</span></figcaption><pre><code>pub fn routes(route: &amp;mut Router) {
+    route.get(&quot;/meta&quot;, canvas::meta);
+    route.get(&quot;/strokes&quot;, canvas::index);
+    route.post(&quot;/strokes&quot;, canvas::store);
+    route.post(&quot;/cursors&quot;, canvas::store_cursor);
+}</code></pre></figure>
+  </div>
+  <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> Go has no controller classes. A handler is a plain function that takes the request (<code>*web.Request</code>) and returns a response, so <code>canvas.Store</code> is like <code>CanvasController@store</code>.</p>
+  <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> Handlers are <code>async</code> functions. As with Laravel's method injection, the framework looks at each handler's arguments and passes in what it asks for, such as the <code>Request</code>.</p>
+</article>
+<article class="compare">
+  <h3>2. Checking the stroke</h3>
+  <p>Before saving anything, each app checks the brush, color, width, and points. Bad input gets a 422 response.</p>
+  <div class="pair">
+    <figure class="code" data-lang="php"><figcaption><span class="chip php">Laravel PHP</span><span class="file">app/Http/Controllers/CanvasController.php</span></figcaption><pre><code>$input = $request-&gt;validate([
+    &#x27;clientId&#x27; =&gt; [&#x27;required&#x27;, &#x27;string&#x27;, &#x27;max:64&#x27;],
+    &#x27;brush&#x27; =&gt; [&#x27;required&#x27;, Rule::in([&#x27;round&#x27;, &#x27;marker&#x27;, &#x27;spray&#x27;, &#x27;pixel&#x27;])],
+    &#x27;color&#x27; =&gt; [&#x27;required&#x27;, &#x27;regex:/^#[0-9a-fA-F]{6}$/&#x27;],
+    &#x27;width&#x27; =&gt; [&#x27;required&#x27;, &#x27;integer&#x27;, &#x27;between:1,64&#x27;],
+    &#x27;points&#x27; =&gt; [&#x27;required&#x27;, &#x27;array&#x27;, &#x27;min:1&#x27;, &#x27;max:400&#x27;],
+    &#x27;points.*.*&#x27; =&gt; [&#x27;integer&#x27;, &#x27;between:0,2000&#x27;],
+]);</code></pre></figure>
+    <figure class="code alt" data-lang="go"><figcaption><span class="chip go">Laravel Go</span><span class="file">handlers/canvas/canvas.go</span></figcaption><pre><code>type Stroke struct {
+	ClientID string   `json:&quot;clientId&quot;`
+	Brush    string   `json:&quot;brush&quot;`
+	Color    string   `json:&quot;color&quot;`
+	Width    int      `json:&quot;width&quot;`
+	Points   [][2]int `json:&quot;points&quot;`
+	// ...
+}
+
+stroke, err := r.JSON[Stroke]()
+if err != nil {
+	return web.Fail(err) // malformed JSON: 400
+}
+if message := invalidStroke(stroke); message != &quot;&quot; {
+	return web.JSON(map[string]string{&quot;message&quot;: message}).
+		WithStatus(http.StatusUnprocessableEntity)
+}</code></pre></figure>
+    <figure class="code alt" data-lang="rust"><figcaption><span class="chip rust">Laravel Rust</span><span class="file">src/http/handlers/canvas.rs</span></figcaption><pre><code>#[derive(Serialize, Deserialize)]
+#[serde(rename_all = &quot;camelCase&quot;)]
+pub struct Stroke {
+    client_id: String,
+    brush: String,
+    color: String,
+    width: i64,
+    points: Vec&lt;[i64; 2]&gt;,
+    // ...
+}
+
+let Some(mut stroke) = parse::&lt;Stroke&gt;(&amp;request) else {
+    return Ok(invalid(&quot;The stroke is invalid.&quot;));
+};
+if let Some(message) = invalid_stroke(&amp;stroke) {
+    return Ok(invalid(message));
+}</code></pre></figure>
+  </div>
+  <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> In PHP a request is a loose array. In Go you first describe its shape as a <code>struct</code>, and the <code>json:"clientId"</code> tags map the JSON keys to fields. A wrong type, like a string for <code>width</code>, fails before your code runs. Laravel for Go also has rule-based validation (<code>r.Validate</code>). This demo uses a small check function so all three versions are easy to compare.</p>
+  <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> Like Go, Rust needs the shape up front. <code>serde</code> turns JSON into the <code>Stroke</code> struct, and <code>rename_all = "camelCase"</code> maps <code>clientId</code> to <code>client_id</code>. <code>let ... else</code> means "if parsing fails, return early". Laravel for Rust has rule-based validation too (<code>Valid&lt;T&gt;</code>).</p>
+</article>
+<article class="compare">
+  <h3>3. Saving to the shared Valkey cache</h3>
+  <p>Strokes go into a Redis sorted set, <code>canvas:strokes</code>, with the current time in milliseconds as the score. Deleting everything with a score older than 10 seconds then takes one command.</p>
+  <div class="pair">
+    <figure class="code" data-lang="php"><figcaption><span class="chip php">Laravel PHP</span><span class="file">CanvasController.php</span></figcaption><pre><code>Redis::zadd(self::STROKES_KEY, $now, json_encode($stroke));
+Redis::zremrangebyscore(self::STROKES_KEY, &#x27;-inf&#x27;, $now - self::STROKE_TTL_MS);</code></pre></figure>
+    <figure class="code alt" data-lang="go"><figcaption><span class="chip go">Laravel Go</span><span class="file">canvas.go</span></figcaption><pre><code>client := redis.From(r)
+if err := client.Do(r, &quot;ZADD&quot;, strokesKey, now, string(encoded)).Err(); err != nil {
+	return web.Fail(err)
+}
+client.Do(r, &quot;ZREMRANGEBYSCORE&quot;, strokesKey, &quot;-inf&quot;, now-strokeTTLMs)</code></pre></figure>
+    <figure class="code alt" data-lang="rust"><figcaption><span class="chip rust">Laravel Rust</span><span class="file">canvas.rs</span></figcaption><pre><code>let mut redis = redis::default_connection()?;
+redis.zadd(STROKES_KEY, serde_json::to_string(&amp;stroke)?, now).await?;
+redis.zrembyscore(STROKES_KEY, &quot;-inf&quot;, now - STROKE_TTL_MS).await?;</code></pre></figure>
+  </div>
+  <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> <code>redis.From(r)</code> plays the part of the <code>Redis</code> facade. Go has no exceptions: a failing call returns an <code>err</code> value, and you check it right away with <code>if err != nil</code>.</p>
+  <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> The <code>?</code> at the end of a line works like an uncaught exception: if the call fails, the handler stops and Laravel turns the error into a 500. <code>.await</code> waits for Redis to reply without blocking other requests.</p>
+</article>
+<article class="compare">
+  <h3>4. Broadcasting over Reverb</h3>
+  <p>After saving, each app sends a <code>stroke.created</code> event on the public <code>canvas</code> channel. It sends it straight away, without a queue, so other tabs draw it within milliseconds. If Reverb fails, the error is reported but the request still succeeds, because the stroke is already saved.</p>
+  <div class="pair">
+    <figure class="code" data-lang="php"><figcaption><span class="chip php">Laravel PHP</span><span class="file">CanvasController.php</span></figcaption><pre><code>try {
+    Broadcast::on(&#x27;canvas&#x27;)
+        -&gt;as(&#x27;stroke.created&#x27;)
+        -&gt;with($stroke)
+        -&gt;sendNow();
+} catch (Throwable $e) {
+    report($e);
+}</code></pre></figure>
+    <figure class="code alt" data-lang="go"><figcaption><span class="chip go">Laravel Go</span><span class="file">canvas.go</span></figcaption><pre><code>err := broadcast.SendNow(r, broadcast.Public(&quot;canvas&quot;), &quot;stroke.created&quot;, stroke)
+if err != nil {
+	laravel.Report(r, err)
+}</code></pre></figure>
+    <figure class="code alt" data-lang="rust"><figcaption><span class="chip rust">Laravel Rust</span><span class="file">canvas.rs</span></figcaption><pre><code>if let Err(error) = broadcast::public(&quot;canvas&quot;)
+    .send_now(&quot;stroke.created&quot;, &amp;stroke)
+    .await
+{
+    laravel::report(error);
+}</code></pre></figure>
+  </div>
+  <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> The API is nearly the same as PHP: a channel, an event name, a payload, and <code>SendNow</code>. The struct's <code>json</code> tags control what the browser receives.</p>
+  <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> <code>broadcast::public(...).send_now(...)</code> reads almost like the PHP chain. <code>if let Err(error)</code> is Rust's way of saying "only if this failed", in place of <code>try</code>/<code>catch</code>.</p>
+</article>
+<article class="compare">
+  <h3>5. The X-Served-By header</h3>
+  <p>Global middleware adds a header to every response, so you can tell which app answered from the browser's network tab or with <code>curl -I</code>.</p>
+  <div class="pair">
+    <figure class="code" data-lang="php"><figcaption><span class="chip php">Laravel PHP</span><span class="file">app/Http/Middleware/AddServedByHeader.php</span></figcaption><pre><code>public function handle(Request $request, Closure $next): Response
+{
+    $response = $next($request);
+    $response-&gt;headers-&gt;set(&#x27;X-Served-By&#x27;, &#x27;php&#x27;);
+
+    return $response;
+}
+
+// bootstrap/app.php
+$middleware-&gt;append(AddServedByHeader::class);</code></pre></figure>
+    <figure class="code alt" data-lang="go"><figcaption><span class="chip go">Laravel Go</span><span class="file">handlers/canvas/canvas.go</span></figcaption><pre><code>func ServedBy(r *web.Request, next web.Next) *web.Response {
+	return next(r).WithHeader(&quot;X-Served-By&quot;, &quot;go&quot;)
+}
+
+// bootstrap/app.go
+m.Global.Append(web.MiddlewareFunc(canvas.ServedBy))</code></pre></figure>
+    <figure class="code alt" data-lang="rust"><figcaption><span class="chip rust">Laravel Rust</span><span class="file">src/http/middleware/mod.rs</span></figcaption><pre><code>#[middleware]
+pub async fn served_by(request: Request, next: Next) -&gt; Response {
+    next.run(request).await.with_header(&quot;x-served-by&quot;, &quot;rust&quot;)
+}
+
+// src/app.rs
+middleware.append(served_by);</code></pre></figure>
+  </div>
+  <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> Same shape as Laravel middleware: take the request and <code>next</code>, call <code>next</code>, then change the response.</p>
+  <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> Same shape again. The <code>#[middleware]</code> attribute turns a plain async function into middleware, so there's no class to write.</p>
+</article>
+      </section>
+
+      <section id="deploy">
+        <div class="part-head">
+          <div>
+            <div class="eyebrow">Part 2</div>
+            <h2>How each one deploys on Cloud</h2>
+            <p>
+              Each repo is connected to its own Cloud application in ca-central-1, and a push to <code>main</code> deploys it. Cloud
+              looked at each repo and recognised the framework (Laravel, Laravel Go, Laravel Rust), then filled in sensible build and start
+              commands. The main differences come down to one question: <strong>does Cloud run your code with PHP, or does it run a binary you compiled?</strong>
+            </p>
+          </div>
+        </div>
+
+        
+<div class="deploy-grid">
+  <article class="deploy-card" data-lang="php">
+    <div class="deploy-head"><span class="chip php">Laravel PHP</span><span class="kind">Runs on PHP</span></div>
+    <dl>
+      <dt>Build</dt><dd><pre><code>composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader</code></pre></dd>
+      <dt>Deploy</dt><dd><pre><code># php artisan migrate --force</code></pre></dd>
+      <dt>Start</dt><dd><em>None needed.</em> Cloud's PHP web server serves <code>public/index.php</code>.</dd>
+      <dt>Ships</dt><dd>Your code plus <code>vendor/</code>, on PHP 8.6</dd>
+      <dt>Small change</dt><dd>About 30 seconds to deploy</dd>
+    </dl>
+  </article>
+  <article class="deploy-card" data-lang="go">
+    <div class="deploy-head"><span class="chip go">Laravel Go</span><span class="kind">Runs a compiled binary</span></div>
+    <dl>
+      <dt>Build</dt><dd><pre><code>CGO_ENABLED=0 go build -trimpath \
+  -ldflags="-s -w" -o app .</code></pre></dd>
+      <dt>Deploy</dt><dd><pre><code># ./app migrate --force</code></pre></dd>
+      <dt>Start</dt><dd><pre><code>./app</code></pre></dd>
+      <dt>Ships</dt><dd>One file, <code>app</code>, plus <code>public/</code></dd>
+      <dt>Small change</dt><dd>About 40 seconds to deploy</dd>
+    </dl>
+  </article>
+  <article class="deploy-card" data-lang="rust">
+    <div class="deploy-head"><span class="chip rust">Laravel Rust</span><span class="kind">Runs a compiled binary</span></div>
+    <dl>
+      <dt>Build</dt><dd><pre><code>cargo build --release</code></pre></dd>
+      <dt>Deploy</dt><dd><pre><code># /var/www/bin/multilang-canvas-rust migrate --force</code></pre></dd>
+      <dt>Start</dt><dd><pre><code>/var/www/bin/multilang-canvas-rust</code></pre></dd>
+      <dt>Ships</dt><dd>One file named after the crate, plus <code>public/</code></dd>
+      <dt>Small change</dt><dd>About 65 seconds to deploy</dd>
+    </dl>
+  </article>
+</div>
+
+<div class="explain">
+  <article>
+    <h3>Build: install dependencies or compile</h3>
+    <p>
+      For PHP, the build step installs dependencies and stops there. PHP reads your source code on every request.
+      Go and Rust <strong>compile everything into one executable</strong> at build time: your code, the framework, and every package.
+      The server never needs Go or Rust installed, only the file they produced. Compiling takes longer, and Rust takes the longest,
+      because its compiler checks and optimizes more.
+    </p>
+    <p>
+      The Go flags are worth a line each. <code>CGO_ENABLED=0</code> builds a binary that doesn't depend on any C libraries on the server.
+      <code>-trimpath</code> removes local folder paths from the binary. <code>-ldflags="-s -w"</code> leaves out debug symbols, which makes the file smaller.
+    </p>
+    <p>
+      Cloud's defaults for Go and Rust also run <code>npm ci &amp;&amp; npm run build</code> for the Vite frontend. This demo's page is plain HTML and JavaScript,
+      so that step was removed. On the PHP app it's left commented out.
+    </p>
+  </article>
+  <article>
+    <h3>Deploy: the same <code>migrate --force</code>, three ways</h3>
+    <p>
+      The deploy command runs once per deploy, before new traffic arrives. All three apps would run their migrations here, and the commands line up:
+      <code>php artisan migrate</code>, <code>./app migrate</code>, and <code>multilang-canvas-rust migrate</code>. In Go and Rust the binary <em>is</em> Artisan.
+      The canvas has no database, so all three lines stay commented out.
+    </p>
+  </article>
+  <article>
+    <h3>Start: who listens for requests</h3>
+    <p>
+      A PHP app needs no start command, because Cloud runs PHP behind its own web server. A Go or Rust app <strong>is</strong> the web server, so Cloud starts
+      the binary and sends traffic to the port it gives it. The framework reads that port by itself, so there's nothing to configure.
+    </p>
+    <p>
+      Cargo names the Rust binary after the package in <code>Cargo.toml</code>, and Cloud copies it to <code>/var/www/bin/</code>. If you rename the package, update
+      the start command to match.
+    </p>
+  </article>
+  <article>
+    <h3>Cache and Reverb: attached once, read three ways</h3>
+    <p>
+      All three environments have the same Valkey cache and the same Reverb app attached in Cloud. Cloud fills in the <code>REVERB_*</code> variables for all three,
+      and the code reads them the same way Laravel does.
+    </p>
+    <p>
+      For the PHP app, Cloud also fills in the Redis settings (<code>REDIS_HOST</code>, <code>REDIS_PASSWORD</code>, and so on). Laravel for Go and Laravel for Rust
+      read a single <code>REDIS_URL</code> instead, so those two environments have it set by hand: <code>rediss://application:…@&lt;cache host&gt;:6379</code>.
+      The extra <code>s</code> in <code>rediss</code> turns on TLS, which Cloud's caches require.
+    </p>
+  </article>
+  <article>
+    <h3>Everything else is the same</h3>
+    <p>
+      Push to <code>main</code> and Cloud deploys with no downtime. All three hibernate when nobody is using them and wake on the next request. Logs, metrics,
+      domains, and the edge network all work the same whichever language is underneath.
+    </p>
+  </article>
+</div>
+
+      </section>
+    </main>
+
+    <script src="/canvas/how-it-works.js"></script>
+  </body>
+</html>
