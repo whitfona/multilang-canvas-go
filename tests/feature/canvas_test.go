@@ -40,3 +40,16 @@ func TestAModelOutsideTheAllowedListIsRejected(t *testing.T) {
 		"image":    "data:image/png;base64,iVBORw0KGgo=",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 }
+
+func TestClearingTheCanvasRemovesEveryStroke(t *testing.T) {
+	client := tests.New(t)
+
+	client.PostJSON("/api/strokes", map[string]any{
+		"clientId": "c1", "brush": "round", "color": "#00add8", "width": 8, "points": [][2]int{{10, 10}},
+	}).AssertStatus(http.StatusCreated)
+	client.GetJSON("/api/strokes").AssertJSONCount("strokes", 1)
+
+	client.DeleteJSON("/api/strokes", map[string]any{"clientId": "c2"}).AssertStatus(http.StatusAccepted)
+
+	client.GetJSON("/api/strokes").AssertJSONCount("strokes", 0)
+}

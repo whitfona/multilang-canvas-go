@@ -184,6 +184,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
   .served-by { margin-left: 0; }
 }
 
+.clear {
+  width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.clear:hover { border-color: var(--accent); color: var(--accent); }
+
 .ai select { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--line); font: inherit; font-size: 13px; background: var(--panel); }
 .ai-ask {
   width: 100%; margin-top: 8px; padding: 10px; border: none; border-radius: 8px;

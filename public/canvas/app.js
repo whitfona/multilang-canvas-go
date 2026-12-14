@@ -192,6 +192,21 @@
       console.error(err);
     }
   };
+  $("clear").addEventListener("click", async () => {
+    strokes.clear();
+    try {
+      await api("/api/strokes", { method: "DELETE", body: JSON.stringify({ clientId }) });
+    } catch (err) {
+      console.error(err);
+    }
+  });
+
+  function onCleared(data) {
+    if (data.clientId === clientId) return;
+    strokes.clear();
+    showBubble("", "Canvas cleared", `Someone on ${(ADAPTERS[data.adapter] || { label: data.adapter }).label} wiped the board.`, 3000);
+  }
+
   canvas.addEventListener("pointerup", finish);
   canvas.addEventListener("pointercancel", finish);
   canvas.addEventListener("pointerleave", () => sendCursor(null));
@@ -386,6 +401,7 @@
       addStroke(data);
     });
     channel.bind("cursor.moved", onCursor);
+    channel.bind("canvas.cleared", onCleared);
     channel.bind("ai.thinking", onThinking);
     channel.bind("ai.guessed", onGuess);
   }

@@ -122,6 +122,24 @@ func Store(r *web.Request) *web.Response {
 	return web.Created(map[string]any{"stroke": stroke})
 }
 
+func Clear(r *web.Request) *web.Response {
+	cursor, err := r.JSON[Cursor]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cursor.ClientID == "" || len(cursor.ClientID) > 64 {
+		return web.JSON(map[string]string{"message": "The client id is invalid."}).WithStatus(http.StatusUnprocessableEntity)
+	}
+
+	if err := redis.From(r).Do(r, "DEL", strokesKey).Err(); err != nil {
+		return web.Fail(err)
+	}
+
+	publish(r, "canvas.cleared", map[string]string{"clientId": cursor.ClientID, "adapter": "go"})
+
+	return web.JSON(map[string]any{}).WithStatus(http.StatusAccepted)
+}
+
 func StoreCursor(r *web.Request) *web.Response {
 	cursor, err := r.JSON[Cursor]()
 	if err != nil {
