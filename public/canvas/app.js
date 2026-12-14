@@ -8,6 +8,8 @@
   const STROKE_TTL_MS = 10000;
   const STROKE_FADE_MS = 4000;
   const CURSOR_TTL_MS = 8000;
+  const PRESENCE_TTL_MS = 12000;
+  const HEARTBEAT_MS = 4000;
   const W = 1600;
   const H = 1000;
 
@@ -16,6 +18,7 @@
   const ctx = canvas.getContext("2d");
   const strokes = new Map();
   const cursors = new Map();
+  const presence = new Map();
   const state = { brush: "round", color: COLORS[0], width: 8, drawing: null, meta: null };
 
   const $ = (id) => document.getElementById(id);
@@ -70,7 +73,7 @@
   function renderPresence() {
     const counts = { php: 0, rust: 0, go: 0 };
     const now = Date.now();
-    for (const c of cursors.values()) if (now - c.seen < CURSOR_TTL_MS && counts[c.adapter] !== undefined) counts[c.adapter]++;
+    for (const p of presence.values()) if (now - p.seen < PRESENCE_TTL_MS && counts[p.adapter] !== undefined) counts[p.adapter]++;
     if (state.meta && counts[state.meta.adapter] !== undefined) counts[state.meta.adapter]++;
     $("presence").innerHTML = Object.entries(ADAPTERS)
       .map(([key, info]) => `<li class="${state.meta && state.meta.adapter === key ? "self" : ""}"><span class="swatch-dot ${key}"></span>${info.label}<strong>${counts[key]}</strong></li>`)
@@ -194,22 +197,27 @@
   canvas.addEventListener("pointerleave", () => sendCursor(null));
 
   let cursorTimer = null;
-  let pendingCursor;
+  let pendingCursor = null;
+  function postCursor() {
+    fetch("/api/cursors", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ clientId, x: pendingCursor ? pendingCursor[0] : null, y: pendingCursor ? pendingCursor[1] : null }),
+    }).catch(() => {});
+  }
   function sendCursor(p) {
     pendingCursor = p;
     if (cursorTimer) return;
     cursorTimer = setTimeout(() => {
       cursorTimer = null;
-      fetch("/api/cursors", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ clientId, x: pendingCursor ? pendingCursor[0] : null, y: pendingCursor ? pendingCursor[1] : null }),
-      }).catch(() => {});
+      postCursor();
     }, 120);
   }
 
   function onCursor(c) {
     if (c.clientId === clientId) return;
+    // Every cursor message, including idle heartbeats with no position, counts as presence.
+    presence.set(c.clientId, { adapter: c.adapter, seen: Date.now() });
     let entry = cursors.get(c.clientId);
     if (c.x === null || c.x === undefined) {
       if (entry) entry.el.remove();
@@ -236,6 +244,7 @@
   setInterval(() => {
     const now = Date.now();
     for (const [id, c] of cursors) if (now - c.seen > CURSOR_TTL_MS) { c.el.remove(); cursors.delete(id); }
+    for (const [id, p] of presence) if (now - p.seen > PRESENCE_TTL_MS) presence.delete(id);
     renderPresence();
   }, 2000);
 
@@ -310,6 +319,8 @@
       renderMeta(state.meta);
       renderPresence();
       connectRealtime(state.meta.reverb);
+      postCursor();
+      setInterval(postCursor, HEARTBEAT_MS);
       await loadRecent();
     } catch (err) {
       console.error(err);
