@@ -248,6 +248,90 @@
     renderPresence();
   }, 2000);
 
+  // Ask the AI
+
+  const guessIds = new Set();
+  let bubbleTimer = null;
+
+  function snapshot() {
+    const out = document.createElement("canvas");
+    out.width = 800;
+    out.height = 500;
+    const x = out.getContext("2d");
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 0, out.width, out.height);
+    x.drawImage(canvas, 0, 0, out.width, out.height);
+    return out.toDataURL("image/png");
+  }
+
+  function showBubble(kind, who, what, ttl) {
+    const bubble = $("ai-bubble");
+    clearTimeout(bubbleTimer);
+    bubble.className = `ai-bubble ${kind}`;
+    bubble.innerHTML = `<span class="who">${escapeHtml(who)}</span><span class="what">${escapeHtml(what)}</span>`;
+    bubble.hidden = false;
+    if (ttl) bubbleTimer = setTimeout(() => (bubble.hidden = true), ttl);
+  }
+
+  function via(g) {
+    return `${g.modelLabel} (${g.provider}) via ${(ADAPTERS[g.adapter] || { label: g.adapter }).label}`;
+  }
+
+  function onThinking(g) {
+    if (g.clientId === clientId) return;
+    showBubble("thinking", via(g), "Looking at the canvas…", 20000);
+  }
+
+  function onGuess(g) {
+    if (guessIds.has(g.id)) return;
+    guessIds.add(g.id);
+    if (g.error) showBubble("error", via(g), g.error, 6000);
+    else showBubble("", `${via(g)} · ${(g.ms / 1000).toFixed(1)}s`, g.guess, 9000);
+
+    const list = $("guesses");
+    list.querySelector(".empty")?.remove();
+    const li = document.createElement("li");
+    li.innerHTML = `<div class="meta"><span class="swatch-dot ${escapeHtml(g.adapter)}"></span>${escapeHtml(g.modelLabel)} · ${(g.ms / 1000).toFixed(1)}s</div>` +
+      (g.error ? `<div class="err">${escapeHtml(g.error)}</div>` : `<div class="text">${escapeHtml(g.guess)}</div>`);
+    list.prepend(li);
+    while (list.children.length > 6) list.lastElementChild.remove();
+  }
+
+  function setupAi(ai) {
+    if (!ai) return;
+    $("ai-section").hidden = false;
+    $("ai-model").innerHTML = ai.models
+      .map((m) => `<optgroup label="${escapeHtml(m.provider)}"><option value="${escapeHtml(m.id)}" data-provider="${escapeHtml(m.provider)}">${escapeHtml(m.label)}</option></optgroup>`)
+      .join("");
+    if (!ai.enabled) {
+      $("ai-ask").disabled = true;
+      $("ai-note").textContent = "Attach the Model Gateway to this environment in Laravel Cloud, then redeploy, to turn this on.";
+    }
+  }
+
+  $("ai-ask").addEventListener("click", async () => {
+    const button = $("ai-ask");
+    const select = $("ai-model");
+    const model = select.options[select.selectedIndex];
+    button.disabled = true;
+    showBubble("thinking", `${model.textContent} (${model.dataset.provider}) via ${(ADAPTERS[state.meta.adapter] || {}).label}`, "Looking at the canvas…", 20000);
+    try {
+      const res = await fetch("/api/guesses", {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({ clientId, model: model.value, image: snapshot() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (body.guess) onGuess(body.guess);
+      else showBubble("error", "Model Gateway", body.message || `The request failed (${res.status}).`, 5000);
+    } catch (err) {
+      console.error(err);
+      showBubble("error", "Model Gateway", "The request failed.", 5000);
+    } finally {
+      setTimeout(() => (button.disabled = false), 1500);
+    }
+  });
+
   // Toolbar
 
   for (const btn of document.querySelectorAll("#brushes button")) {
@@ -302,6 +386,8 @@
       addStroke(data);
     });
     channel.bind("cursor.moved", onCursor);
+    channel.bind("ai.thinking", onThinking);
+    channel.bind("ai.guessed", onGuess);
   }
 
   async function loadRecent() {
@@ -317,6 +403,7 @@
     try {
       state.meta = await api("/api/meta");
       renderMeta(state.meta);
+      setupAi(state.meta.ai);
       renderPresence();
       connectRealtime(state.meta.reverb);
       postCursor();

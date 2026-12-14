@@ -47,6 +47,12 @@
           <h2>Width <output id="width-value">8</output></h2>
           <input type="range" id="width" min="2" max="40" value="8" />
         </section>
+        <section class="ai" id="ai-section" hidden>
+          <h2>Ask the AI</h2>
+          <select id="ai-model" aria-label="Model"></select>
+          <button type="button" id="ai-ask" class="ai-ask">What did I draw?</button>
+          <p class="ai-note" id="ai-note">One Laravel Cloud Model Gateway key, five providers.</p>
+        </section>
         <section class="hint">
           Strokes fade after 10 seconds. Everything you draw appears for everyone, whichever backend they're on.
         </section>
@@ -57,6 +63,7 @@
           <canvas id="canvas" width="1600" height="1000"></canvas>
           <div class="cursors" id="cursors"></div>
           <div class="watermark" id="watermark" aria-hidden="true"></div>
+          <div class="ai-bubble" id="ai-bubble" aria-live="polite" hidden></div>
         </div>
       </section>
 
@@ -64,6 +71,8 @@
         <h2>Drawing now</h2>
         <ul id="presence"></ul>
         <div class="connection" id="connection"><span class="dot"></span><span>Connecting</span></div>
+        <h2>AI guesses</h2>
+        <ul id="guesses" class="guesses"><li class="empty">No guesses yet</li></ul>
         <h2>Last request</h2>
         <dl class="telemetry" id="telemetry"></dl>
       </aside>

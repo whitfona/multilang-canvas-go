@@ -69,6 +69,7 @@ func Meta(r *web.Request) *web.Response {
 			"rust": env("CANVAS_RUST_URL", "#"),
 			"go":   env("CANVAS_GO_URL", "/"),
 		},
+		"ai":     map[string]any{"enabled": gatewayKey() != "", "models": Models},
 		"reverb": reverb(config.From(r)),
 	})
 }

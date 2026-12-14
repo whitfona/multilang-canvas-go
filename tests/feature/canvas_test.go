@@ -30,3 +30,13 @@ func TestAnUnknownBrushIsRejected(t *testing.T) {
 		"points":   [][2]int{{10, 10}},
 	}).AssertStatus(http.StatusUnprocessableEntity)
 }
+
+func TestAModelOutsideTheAllowedListIsRejected(t *testing.T) {
+	client := tests.New(t)
+
+	client.PostJSON("/api/guesses", map[string]any{
+		"clientId": "c1",
+		"model":    "claude-opus-5-5",
+		"image":    "data:image/png;base64,iVBORw0KGgo=",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+}

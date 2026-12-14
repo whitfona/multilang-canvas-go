@@ -65,6 +65,7 @@
 
         <nav class="toc">
           <a href="#code">Part 1: The code, side by side</a>
+          <a href="#gateway">Asking the Model Gateway</a>
           <a href="#deploy">Part 2: How each one deploys on Cloud</a>
         </nav>
       </section>
@@ -236,6 +237,65 @@ middleware.append(served_by);</code></pre></figure>
   <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> Same shape as Laravel middleware: take the request and <code>next</code>, call <code>next</code>, then change the response.</p>
   <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> Same shape again. The <code>#[middleware]</code> attribute turns a plain async function into middleware, so there's no class to write.</p>
 </article>
+<article class="compare" id="gateway">
+  <h3>6. Asking the Model Gateway</h3>
+  <p>
+    <strong>What did I draw?</strong> sends a PNG of the canvas to the model you pick. All five models from five providers go through
+    <strong>one Laravel Cloud Model Gateway key</strong>, which Cloud injects as <code>LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY</code>.
+    The guess is then broadcast over Reverb like a stroke, so every screen sees it. A shared 4-second cooldown in Valkey and a budget on the key
+    keep a busy room from draining the credits.
+  </p>
+  <div class="pair">
+    <figure class="code" data-lang="php"><figcaption><span class="chip php">Laravel PHP</span><span class="file">app/Http/Controllers/GuessController.php</span></figcaption><pre><code>use Laravel\Ai\Enums\Lab;
+use Laravel\Ai\Files\Image;
+use function Laravel\Ai\agent;
+
+$response = agent(self::INSTRUCTIONS)-&gt;prompt(
+    &#x27;What does this sketch show?&#x27;,
+    attachments: [Image::fromBase64($png, &#x27;image/png&#x27;)],
+    provider: Lab::LaravelCloud,
+    model: $input[&#x27;model&#x27;], // &#x27;claude-haiku-5-5&#x27;, &#x27;openai/gpt-6-sol&#x27;, ...
+    timeout: 15,
+);
+
+$guess[&#x27;guess&#x27;] = trim($response-&gt;text);</code></pre></figure>
+    <figure class="code alt" data-lang="go"><figcaption><span class="chip go">Laravel Go</span><span class="file">handlers/canvas/guesses.go</span></figcaption><pre><code>// Claude speaks the Anthropic format; the other four speak OpenAI&#x27;s.
+res, err := httpclient.Timeout(15 * time.Second).
+	Token(os.Getenv(&quot;LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY&quot;)).
+	JSON(map[string]any{
+		&quot;model&quot;:                 model, // &quot;openai/gpt-6-sol&quot;, ...
+		&quot;max_completion_tokens&quot;: 400,
+		&quot;messages&quot;: []any{
+			map[string]any{&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: instructions},
+			map[string]any{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: []any{
+				map[string]any{&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: question},
+				map[string]any{&quot;type&quot;: &quot;image_url&quot;, &quot;image_url&quot;: map[string]string{&quot;url&quot;: dataURL}},
+			}},
+		},
+	}).
+	PostJSON[chatCompletion](r, &quot;https://gateway.laravel.cloud/v1/openai/v1/chat/completions&quot;)</code></pre></figure>
+    <figure class="code alt" data-lang="rust"><figcaption><span class="chip rust">Laravel Rust</span><span class="file">src/http/handlers/guesses.rs</span></figcaption><pre><code>// Claude speaks the Anthropic format; the other four speak OpenAI&#x27;s.
+let response: Value = client::post(format!(&quot;{url}/v1/openai/v1/chat/completions&quot;))
+    .token(env(&quot;LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY&quot;, &quot;&quot;))
+    .timeout(15.seconds())
+    .json(json!({
+        &quot;model&quot;: model, // &quot;openai/gpt-6-sol&quot;, ...
+        &quot;max_completion_tokens&quot;: 400,
+        &quot;messages&quot;: [
+            { &quot;role&quot;: &quot;system&quot;, &quot;content&quot;: INSTRUCTIONS },
+            { &quot;role&quot;: &quot;user&quot;, &quot;content&quot;: [
+                { &quot;type&quot;: &quot;text&quot;, &quot;text&quot;: QUESTION },
+                { &quot;type&quot;: &quot;image_url&quot;, &quot;image_url&quot;: { &quot;url&quot;: data_url } },
+            ]},
+        ],
+    }))
+    .ensure_successful()
+    .await?
+    .json()?;</code></pre></figure>
+  </div>
+  <p class="note alt" data-lang="go"><strong>Coming from PHP:</strong> PHP has the Laravel AI SDK, which knows that Claude models use the Anthropic format and everything else uses OpenAI's. Go has no AI SDK yet, so it calls the gateway's REST API with Laravel for Go's HTTP client, which reads a lot like <code>Http::withToken()-&gt;post()</code>. A second branch (not shown) sends Claude requests in the Anthropic format.</p>
+  <p class="note alt" data-lang="rust"><strong>Coming from PHP:</strong> PHP has the Laravel AI SDK, which knows that Claude models use the Anthropic format and everything else uses OpenAI's. Rust has no AI SDK yet, so it calls the gateway's REST API with Laravel for Rust's HTTP client, which reads a lot like <code>Http::withToken()-&gt;post()</code>. A second branch (not shown) sends Claude requests in the Anthropic format.</p>
+</article>
       </section>
 
       <section id="deploy">
@@ -333,6 +393,14 @@ middleware.append(served_by);</code></pre></figure>
       For the PHP app, Cloud also fills in the Redis settings (<code>REDIS_HOST</code>, <code>REDIS_PASSWORD</code>, and so on). Laravel for Go and Laravel for Rust
       read a single <code>REDIS_URL</code> instead, so those two environments have it set by hand: <code>rediss://application:…@&lt;cache host&gt;:6379</code>.
       The extra <code>s</code> in <code>rediss</code> turns on TLS, which Cloud's caches require.
+    </p>
+  </article>
+  <article>
+    <h3>Model Gateway: attach one key, use it everywhere</h3>
+    <p>
+      The same gateway key is attached to all three environments, and Cloud injects it as <code>LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY</code>
+      on the next deploy. Unlike Redis, there's nothing language-specific to set up: every language reads the same variable. The key is
+      <strong>internal</strong>, so it only works from inside Laravel Cloud, and it has a <strong>budget</strong>, so it stops at a fixed amount each billing period.
     </p>
   </article>
   <article>

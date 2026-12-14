@@ -12,4 +12,5 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/strokes", canvas.Index)
 	route.Post("/strokes", canvas.Store)
 	route.Post("/cursors", canvas.StoreCursor)
+	route.Post("/guesses", canvas.StoreGuess)
 }
